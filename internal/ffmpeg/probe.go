@@ -24,11 +24,12 @@ type Info struct {
 }
 
 // Probe runs ffprobe on input.
-func Probe(ctx context.Context, ffprobe, input string) (Info, error) {
-	cmd := exec.CommandContext(ctx, ffprobe,
+func Probe(ctx context.Context, ffprobe string, input Input) (Info, error) {
+	args := []string{
 		"-v", "error", "-select_streams", "v:0",
 		"-show_streams", "-show_format", "-of", "json",
-		"-i", input)
+	}
+	cmd := exec.CommandContext(ctx, ffprobe, append(args, input.args()...)...)
 	out, err := cmd.Output()
 	if err != nil {
 		var ee *exec.ExitError

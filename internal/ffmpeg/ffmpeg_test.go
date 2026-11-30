@@ -107,9 +107,9 @@ func TestParseRate(t *testing.T) {
 }
 
 func TestArgs(t *testing.T) {
-	o := Options{Path: "ffmpeg", Input: "in.mp4", Start: 1.5, FPS: 29.97, Width: 80, Height: 44}
+	o := Options{Path: "ffmpeg", Input: Input{Location: "in.mp4"}, Start: 1.5, FPS: 29.97, Width: 80, Height: 44}
 	want := []string{
-		"-hide_banner", "-loglevel", "error", "-nostdin",
+		"-hide_banner", "-loglevel", "warning", "-nostdin",
 		"-ss", "1.5",
 		"-i", "in.mp4",
 		"-map", "0:v:0",
@@ -123,7 +123,7 @@ func TestArgs(t *testing.T) {
 }
 
 func TestArgsWithoutStart(t *testing.T) {
-	for _, a := range (Options{Input: "in.mp4", FPS: 10, Width: 2, Height: 2}).args() {
+	for _, a := range (Options{Input: Input{Location: "in.mp4"}, FPS: 10, Width: 2, Height: 2}).args() {
 		if a == "-ss" {
 			t.Error("-ss passed although Start is 0")
 		}
@@ -131,11 +131,75 @@ func TestArgsWithoutStart(t *testing.T) {
 }
 
 func TestArgsKeepAnInputThatLooksLikeAFlagAsAnInput(t *testing.T) {
-	args := (Options{Input: "-version", FPS: 10, Width: 2, Height: 2}).args()
+	args := (Options{Input: Input{Location: "-version"}, FPS: 10, Width: 2, Height: 2}).args()
 	for i, a := range args {
 		if a == "-version" && args[i-1] != "-i" {
 			t.Errorf("input %q is not directly after -i: %q", a, args)
 		}
+	}
+}
+
+func TestInputArgs(t *testing.T) {
+	tests := []struct {
+		name string
+		in   Input
+		want []string
+	}{
+		{
+			name: "plain file",
+			in:   Input{Location: "movie.mp4"},
+			want: []string{"-i", "movie.mp4"},
+		},
+		{
+			name: "user agent is not passed for a file, which would not use it",
+			in:   Input{Location: "movie.mp4", UserAgent: "agent/1"},
+			want: []string{"-i", "movie.mp4"},
+		},
+		{
+			name: "user agent is passed for a web location",
+			in:   Input{Location: "https://example.com/v.webm", UserAgent: "agent/1"},
+			want: []string{"-user_agent", "agent/1", "-i", "https://example.com/v.webm"},
+		},
+		{
+			name: "web scheme is matched without regard to case",
+			in:   Input{Location: "HTTP://example.com/v.webm", UserAgent: "agent/1"},
+			want: []string{"-user_agent", "agent/1", "-i", "HTTP://example.com/v.webm"},
+		},
+		{
+			name: "headers are sent as CRLF-ended lines, in a fixed order",
+			in: Input{Location: "https://example.com/v.mp4",
+				Headers: map[string]string{"Sec-Fetch-Mode": "navigate", "Accept": "text/html"}},
+			want: []string{"-headers", "Accept: text/html\r\nSec-Fetch-Mode: navigate\r\n", "-i", "https://example.com/v.mp4"},
+		},
+		{
+			name: "a User-Agent header replaces the user agent option",
+			in: Input{Location: "https://example.com/v.mp4", UserAgent: "ours/1",
+				Headers: map[string]string{"user-agent": "theirs/2"}},
+			want: []string{"-headers", "user-agent: theirs/2\r\n", "-i", "https://example.com/v.mp4"},
+		},
+		{
+			name: "the user agent option still applies when the headers have none",
+			in: Input{Location: "https://example.com/v.mp4", UserAgent: "ours/1",
+				Headers: map[string]string{"Accept": "*/*"}},
+			want: []string{"-headers", "Accept: */*\r\n", "-user_agent", "ours/1", "-i", "https://example.com/v.mp4"},
+		},
+		{
+			name: "headers are not passed for a file",
+			in:   Input{Location: "movie.mp4", Headers: map[string]string{"Accept": "*/*"}},
+			want: []string{"-i", "movie.mp4"},
+		},
+		{
+			name: "network only restricts the protocols",
+			in:   Input{Location: "https://example.com/v.webm", NetworkOnly: true},
+			want: []string{"-protocol_whitelist", "http,https,tcp,tls,crypto,httpproxy", "-i", "https://example.com/v.webm"},
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := tt.in.args(); !reflect.DeepEqual(got, tt.want) {
+				t.Errorf("args = %q; want %q", got, tt.want)
+			}
+		})
 	}
 }
 

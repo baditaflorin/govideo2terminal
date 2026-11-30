@@ -16,8 +16,8 @@ import (
 type Options struct {
 	// Path is the ffmpeg program.
 	Path string
-	// Input is a file path or URL.
-	Input string
+	// Input is what to decode.
+	Input Input
 	// Start is the position to start from, in seconds.
 	Start float64
 	// FPS is the frame rate of the output.
@@ -27,12 +27,12 @@ type Options struct {
 }
 
 func (o Options) args() []string {
-	a := []string{"-hide_banner", "-loglevel", "error", "-nostdin"}
+	a := []string{"-hide_banner", "-loglevel", "warning", "-nostdin"}
 	if o.Start > 0 {
 		a = append(a, "-ss", formatFloat(o.Start))
 	}
+	a = append(a, o.Input.args()...)
 	return append(a,
-		"-i", o.Input,
 		"-map", "0:v:0",
 		"-vf", fmt.Sprintf("fps=%s,scale=%d:%d:flags=area", formatFloat(o.FPS), o.Width, o.Height),
 		"-f", "rawvideo", "-pix_fmt", "rgb24",
@@ -71,6 +71,11 @@ func Start(ctx context.Context, o Options) (*Decoder, error) {
 
 // Read reads frame bytes.
 func (d *Decoder) Read(p []byte) (int, error) { return d.stdout.Read(p) }
+
+// Log returns the start of what ffmpeg wrote to its error stream. Read it
+// after Wait: ffmpeg can end cleanly yet say why it produced nothing, such as a
+// failed seek.
+func (d *Decoder) Log() string { return strings.TrimSpace(d.stderr.String()) }
 
 // Kill stops ffmpeg. It is safe to call more than once, from any goroutine.
 func (d *Decoder) Kill() { d.cancel() }

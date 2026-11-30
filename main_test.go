@@ -144,6 +144,7 @@ func TestUsageErrors(t *testing.T) {
 		{"unknown flag", []string{"-nope", "a.mp4"}, "flag provided but not defined"},
 		{"unknown mode", []string{"-mode", "sixel", "-cols", "10", "-rows", "5", "a.mp4"}, "unknown mode"},
 		{"negative size", []string{"-cols", "-5", "a.mp4"}, "cannot be negative"},
+		{"zero max height", []string{"-max-height", "0", "a.mp4"}, "-max-height must be at least 1"},
 		{"output is not a terminal", []string{"a.mp4"}, "pass -cols and -rows"},
 	}
 	for _, tt := range tests {

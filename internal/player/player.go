@@ -5,6 +5,7 @@ import (
 	"bufio"
 	"context"
 	"errors"
+	"fmt"
 	"io"
 	"time"
 
@@ -29,7 +30,7 @@ const (
 
 // Options configures a playback.
 type Options struct {
-	Input    string
+	Input    ffmpeg.Input
 	Renderer render.Renderer
 	Info     ffmpeg.Info
 	// Cols and Rows are the cells the picture may use.
@@ -117,6 +118,9 @@ func Run(ctx context.Context, o Options) (Stats, error) {
 		}
 		if eof && n == 0 {
 			// Also stops a looped video from restarting ffmpeg forever.
+			if log := dec.Log(); log != "" {
+				return stats(), fmt.Errorf("ffmpeg produced no frames: %s", log)
+			}
 			return stats(), errors.New("ffmpeg produced no frames (is -start past the end of the video?)")
 		}
 		if !eof || ctx.Err() != nil || !o.Loop {
