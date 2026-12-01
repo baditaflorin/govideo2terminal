@@ -50,7 +50,7 @@ func TestTrueColorBlocks(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			got := string(blocks{}.Append(nil, rgb(tt.px...), tt.w, tt.h))
+			got := string(blocks{}.Append(nil, rgb(tt.px...), tt.w, tt.h, 1))
 			if got != tt.want {
 				t.Errorf("got  %q\nwant %q", got, tt.want)
 			}
@@ -59,7 +59,7 @@ func TestTrueColorBlocks(t *testing.T) {
 }
 
 func TestPaletteBlocks(t *testing.T) {
-	got := string(blocks{palette: true}.Append(nil, rgb(red, blue), 1, 2))
+	got := string(blocks{palette: true}.Append(nil, rgb(red, blue), 1, 2, 1))
 	want := "\x1b[38;5;196;48;5;21m▀\x1b[0m"
 	if got != want {
 		t.Errorf("got  %q\nwant %q", got, want)
@@ -67,7 +67,7 @@ func TestPaletteBlocks(t *testing.T) {
 }
 
 func TestAppendKeepsExistingBytes(t *testing.T) {
-	got := string(blocks{}.Append([]byte("abc"), rgb(red, blue), 1, 2))
+	got := string(blocks{}.Append([]byte("abc"), rgb(red, blue), 1, 2, 1))
 	if got[:3] != "abc" {
 		t.Errorf("Append overwrote dst: %q", got)
 	}
@@ -106,7 +106,7 @@ func TestPaletteLookupMatchesNearest256(t *testing.T) {
 
 func TestASCII(t *testing.T) {
 	white, black := [3]byte{255, 255, 255}, [3]byte{0, 0, 0}
-	got := string(ascii{}.Append(nil, rgb(white, black, black, white), 2, 2))
+	got := string(ascii{}.Append(nil, rgb(white, black, black, white), 2, 2, 1))
 	if want := "@ \r\n @"; got != want {
 		t.Errorf("got %q; want %q", got, want)
 	}
@@ -114,7 +114,7 @@ func TestASCII(t *testing.T) {
 
 func TestASCIIRampCoversEveryLuma(t *testing.T) {
 	for v := 0; v <= 255; v++ {
-		out := ascii{}.Append(nil, rgb([3]byte{byte(v), byte(v), byte(v)}), 1, 1)
+		out := ascii{}.Append(nil, rgb([3]byte{byte(v), byte(v), byte(v)}), 1, 1, 1)
 		if len(out) != 1 {
 			t.Fatalf("luma %d produced %q", v, out)
 		}

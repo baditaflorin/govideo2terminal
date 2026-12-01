@@ -1,19 +1,19 @@
 package render
 
 // ascii draws one pixel per cell as a character from a dark-to-light ramp. It
-// uses no escape sequences, so it works on any terminal.
+// uses no colour, so it works on any terminal.
 type ascii struct{}
 
 var ramp = []byte(" .:-=+*#%@")
 
-func (ascii) FrameSize(srcW, srcH, cols, rows int) (int, int) {
-	return fitCells(srcW, srcH, cols, rows)
-}
+func (ascii) PixelSize(cw, ch int) (int, int) { return cw, ch }
 
-func (ascii) Append(dst, rgb []byte, w, h int) []byte {
+func (ascii) Spare() int { return 0 }
+
+func (ascii) Append(dst, rgb []byte, w, h, col int) []byte {
 	for y := 0; y < h; y++ {
 		if y > 0 {
-			dst = append(dst, "\r\n"...)
+			dst = rowBreak(dst, col)
 		}
 		row := rgb[y*w*3 : (y+1)*w*3]
 		for x := 0; x < w; x++ {

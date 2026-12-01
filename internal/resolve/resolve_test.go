@@ -203,7 +203,7 @@ func TestExplain(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			got := explain([]byte(tt.stderr))
+			got := explain([]byte(tt.stderr), "")
 			for _, w := range tt.want {
 				if !strings.Contains(got, w) {
 					t.Errorf("explain = %q; want it to contain %q", got, w)
@@ -230,7 +230,7 @@ func fakeYTDLP(t *testing.T, stdout, stderr string, status int) (path, argsFile 
 			t.Fatal(err)
 		}
 	}
-	script := fmt.Sprintf("#!/bin/sh\nfor a in \"$@\"; do printf '%%s\\n' \"$a\"; done > '%s'\ncat '%s'\ncat '%s' >&2\nexit %d\n",
+	script := fmt.Sprintf("#!/bin/sh\nif [ \"$1\" = \"--version\" ]; then echo 2025.08.27; exit 0; fi\nfor a in \"$@\"; do printf '%%s\\n' \"$a\"; done > '%s'\ncat '%s'\ncat '%s' >&2\nexit %d\n",
 		argsFile, outFile, errFile, status)
 	if err := os.WriteFile(path, []byte(script), 0o755); err != nil {
 		t.Fatal(err)
@@ -287,6 +287,28 @@ func TestResolveReportsYtdlpFailures(t *testing.T) {
 	}
 	if err != nil && strings.Contains(err.Error(), "WARNING") {
 		t.Errorf("error %q carries yt-dlp's warning noise", err)
+	}
+}
+
+func TestResolveSaysWhenYtdlpIsOutOfDate(t *testing.T) {
+	// The exact failure an August 2025 yt-dlp gave on YouTube in December 2026.
+	path, _ := fakeYTDLP(t, "", "ERROR: [youtube] YE7VzlLtp-4: The page needs to be reloaded.\n", 1)
+	_, err := Resolve(context.Background(), path, "https://www.youtube.com/watch?v=YE7VzlLtp-4", 480)
+	if err == nil {
+		t.Fatal("expected an error")
+	}
+	for _, want := range []string{"The page needs to be reloaded", "out of date", "2025.08.27", "brew upgrade yt-dlp", "yt-dlp -U"} {
+		if !strings.Contains(err.Error(), want) {
+			t.Errorf("error %q does not contain %q", err, want)
+		}
+	}
+}
+
+func TestResolveDoesNotBlameAnOldVersionForOtherFailures(t *testing.T) {
+	path, _ := fakeYTDLP(t, "", "ERROR: [youtube] abc: Video unavailable\n", 1)
+	_, err := Resolve(context.Background(), path, "https://youtu.be/abc", 480)
+	if err == nil || strings.Contains(err.Error(), "out of date") {
+		t.Errorf("error = %v; an unavailable video says nothing about the yt-dlp version", err)
 	}
 }
 

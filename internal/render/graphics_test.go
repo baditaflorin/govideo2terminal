@@ -18,7 +18,7 @@ func TestITerm2(t *testing.T) {
 	for i := range frame {
 		frame[i] = byte(i)
 	}
-	out := string((&iterm2{}).Append(nil, frame, w, h))
+	out := string((&iterm2{}).Append(nil, frame, w, h, 1))
 
 	const prefix = "\x1b]1337;File=inline=1;size="
 	if !strings.HasPrefix(out, prefix) || !strings.HasSuffix(out, "\a") {
@@ -51,8 +51,8 @@ func TestITerm2(t *testing.T) {
 func TestITerm2ReusesItsScratchBuffers(t *testing.T) {
 	r := &iterm2{}
 	frame := make([]byte, 16*16*3)
-	first := string(r.Append(nil, frame, 16, 16))
-	second := string(r.Append(nil, frame, 16, 16))
+	first := string(r.Append(nil, frame, 16, 16, 1))
+	second := string(r.Append(nil, frame, 16, 16, 1))
 	if first != second {
 		t.Error("the same frame produced different output the second time")
 	}
@@ -65,7 +65,7 @@ func TestKitty(t *testing.T) {
 	rand.New(rand.NewSource(1)).Read(frame)
 
 	r := &kitty{}
-	out := r.Append(nil, frame, w, h)
+	out := r.Append(nil, frame, w, h, 1)
 
 	var controls, payloads []string
 	for _, seq := range strings.Split(string(out), "\x1b\\") {
@@ -124,14 +124,14 @@ func TestKitty(t *testing.T) {
 	}
 
 	// A second frame must not be corrupted by state left from the first.
-	again := r.Append(nil, frame, w, h)
+	again := r.Append(nil, frame, w, h, 1)
 	if !bytes.Equal(again, out) {
 		t.Error("the same frame produced different output the second time")
 	}
 }
 
 func TestKittySmallFrameIsOneChunk(t *testing.T) {
-	out := string((&kitty{}).Append(nil, make([]byte, 16*16*3), 16, 16))
+	out := string((&kitty{}).Append(nil, make([]byte, 16*16*3), 16, 16, 1))
 	if strings.Count(out, "\x1b_G") != 1 || !strings.Contains(out, "m=0;") {
 		t.Errorf("expected a single final chunk, got %.100q", out)
 	}

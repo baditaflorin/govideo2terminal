@@ -24,6 +24,19 @@ type Options struct {
 	FPS float64
 	// Width and Height are the pixel size of each output frame.
 	Width, Height int
+	// Fill scales the picture until it covers Width x Height and crops the
+	// overflow, instead of stretching it to the new shape.
+	Fill bool
+}
+
+// filter is the video filter chain that produces the frames asked for.
+func (o Options) filter() string {
+	scale := fmt.Sprintf("scale=%d:%d:flags=area", o.Width, o.Height)
+	if o.Fill {
+		scale = fmt.Sprintf("scale=%d:%d:force_original_aspect_ratio=increase:flags=area,crop=%d:%d",
+			o.Width, o.Height, o.Width, o.Height)
+	}
+	return "fps=" + formatFloat(o.FPS) + "," + scale
 }
 
 func (o Options) args() []string {
@@ -34,7 +47,7 @@ func (o Options) args() []string {
 	a = append(a, o.Input.args()...)
 	return append(a,
 		"-map", "0:v:0",
-		"-vf", fmt.Sprintf("fps=%s,scale=%d:%d:flags=area", formatFloat(o.FPS), o.Width, o.Height),
+		"-vf", o.filter(),
 		"-f", "rawvideo", "-pix_fmt", "rgb24",
 		"pipe:1")
 }

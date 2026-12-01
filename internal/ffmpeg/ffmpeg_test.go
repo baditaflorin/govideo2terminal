@@ -122,6 +122,18 @@ func TestArgs(t *testing.T) {
 	}
 }
 
+func TestFilter(t *testing.T) {
+	o := Options{FPS: 24, Width: 80, Height: 44}
+	if got, want := o.filter(), "fps=24,scale=80:44:flags=area"; got != want {
+		t.Errorf("filter = %q; want %q", got, want)
+	}
+	o.Fill = true
+	want := "fps=24,scale=80:44:force_original_aspect_ratio=increase:flags=area,crop=80:44"
+	if got := o.filter(); got != want {
+		t.Errorf("filter with Fill = %q; want %q", got, want)
+	}
+}
+
 func TestArgsWithoutStart(t *testing.T) {
 	for _, a := range (Options{Input: Input{Location: "in.mp4"}, FPS: 10, Width: 2, Height: 2}).args() {
 		if a == "-ss" {

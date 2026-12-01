@@ -4,6 +4,7 @@ package render
 import (
 	"fmt"
 	"math"
+	"strconv"
 	"strings"
 )
 
@@ -33,15 +34,62 @@ var Modes = []Mode{Auto, TrueColor, ANSI256, ASCII, ITerm2, Kitty}
 // Renderer draws RGB frames. Implementations keep scratch buffers between
 // calls, so a Renderer must not be shared between goroutines.
 type Renderer interface {
-	// FrameSize returns the pixel size of the RGB24 frames to decode so that
-	// a srcW x srcH picture fits, undistorted, inside cols x rows character
-	// cells.
-	FrameSize(srcW, srcH, cols, rows int) (w, h int)
+	// PixelSize returns the pixel size of the RGB24 frames to decode so that
+	// they fill a grid of cw x ch character cells.
+	PixelSize(cw, ch int) (w, h int)
+	// Spare is the number of terminal rows below the picture that this
+	// renderer needs kept free, because drawing may move the cursor there.
+	Spare() int
 	// Append appends the bytes that draw one frame (w*h*3 bytes of RGB24) to
-	// dst. The cursor is at the top-left cell when they are written.
-	Append(dst, rgb []byte, w, h int) []byte
+	// dst. The cursor is at the picture's top-left cell when they are written,
+	// and that cell is in column col (counting from 1); text renderers return
+	// to that column at the start of every row.
+	Append(dst, rgb []byte, w, h, col int) []byte
 	// Finish appends any bytes that clean up after the last frame.
 	Finish(dst []byte) []byte
+}
+
+// TextModes are the modes that draw with characters. They work in every
+// terminal that has the colours they need, which the graphics modes do not.
+var TextModes = []Mode{TrueColor, ANSI256, ASCII}
+
+// Fit says how a picture is placed in the space it has been given.
+type Fit string
+
+const (
+	// FitContain shows the whole picture and leaves empty space where the
+	// shapes differ.
+	FitContain Fit = "fit"
+	// FitCover fills the space and crops what spills over.
+	FitCover Fit = "fill"
+	// FitStretch fills the space and distorts the picture to do it.
+	FitStretch Fit = "stretch"
+)
+
+// Fits lists every value -fit accepts.
+var Fits = []Fit{FitContain, FitCover, FitStretch}
+
+// Layout returns the grid of character cells the picture covers inside
+// cols x rows.
+func Layout(fit Fit, srcW, srcH, cols, rows int) (cw, ch int) {
+	cols, rows = max(cols, 1), max(rows, 1)
+	if fit == FitCover || fit == FitStretch {
+		return cols, rows
+	}
+	return fitCells(srcW, srcH, cols, rows)
+}
+
+// rowBreak appends the move to the start of the next picture row: a carriage
+// return and a line feed, then across to column col when the picture does not
+// start at the left edge.
+func rowBreak(dst []byte, col int) []byte {
+	dst = append(dst, "\r\n"...)
+	if col > 1 {
+		dst = append(dst, "\x1b["...)
+		dst = strconv.AppendInt(dst, int64(col), 10)
+		dst = append(dst, 'G')
+	}
+	return dst
 }
 
 // Resolve turns Auto into the richest colour mode the environment promises.

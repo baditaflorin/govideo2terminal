@@ -24,10 +24,7 @@ const (
 	kittyChunk = 4096
 )
 
-func graphicsSize(srcW, srcH, cols, rows int) (int, int) {
-	cw, ch := fitCells(srcW, srcH, cols, rows)
-	return cw * cellPxW, ch * cellPxH
-}
+func graphicsSize(cw, ch int) (int, int) { return cw * cellPxW, ch * cellPxH }
 
 // iterm2 sends every frame as an inline JPEG using the iTerm2 image protocol.
 type iterm2 struct {
@@ -35,11 +32,13 @@ type iterm2 struct {
 	buf bytes.Buffer
 }
 
-func (*iterm2) FrameSize(srcW, srcH, cols, rows int) (int, int) {
-	return graphicsSize(srcW, srcH, cols, rows)
-}
+func (*iterm2) PixelSize(cw, ch int) (int, int) { return graphicsSize(cw, ch) }
 
-func (r *iterm2) Append(dst, rgb []byte, w, h int) []byte {
+// Spare is 1: iTerm2 moves the cursor to the line after an image, which on the
+// last row of the screen would scroll it.
+func (*iterm2) Spare() int { return 1 }
+
+func (r *iterm2) Append(dst, rgb []byte, w, h, _ int) []byte {
 	if r.img == nil || r.img.Rect.Dx() != w || r.img.Rect.Dy() != h {
 		r.img = image.NewRGBA(image.Rect(0, 0, w, h))
 	}
@@ -73,11 +72,12 @@ type kitty struct {
 	b64  []byte
 }
 
-func (*kitty) FrameSize(srcW, srcH, cols, rows int) (int, int) {
-	return graphicsSize(srcW, srcH, cols, rows)
-}
+func (*kitty) PixelSize(cw, ch int) (int, int) { return graphicsSize(cw, ch) }
 
-func (k *kitty) Append(dst, rgb []byte, w, h int) []byte {
+// Spare is 0: every frame says C=1, so the cursor stays where it was.
+func (*kitty) Spare() int { return 0 }
+
+func (k *kitty) Append(dst, rgb []byte, w, h, _ int) []byte {
 	k.zbuf.Reset()
 	if k.zw == nil {
 		k.zw, _ = zlib.NewWriterLevel(&k.zbuf, zlib.BestSpeed)

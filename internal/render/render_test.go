@@ -29,26 +29,92 @@ func TestFitCells(t *testing.T) {
 	}
 }
 
-func TestFrameSizes(t *testing.T) {
-	// 1920x1080 in 80x24 fits 80x22 cells.
+func TestLayout(t *testing.T) {
+	tests := []struct {
+		name                   string
+		fit                    Fit
+		srcW, srcH, cols, rows int
+		wantCols, wantRows     int
+	}{
+		{"fit keeps the shape", FitContain, 1920, 1080, 80, 24, 80, 22},
+		{"an unset fit keeps the shape", "", 1920, 1080, 80, 24, 80, 22},
+		{"fill takes the whole space", FitCover, 1920, 1080, 80, 24, 80, 24},
+		{"stretch takes the whole space", FitStretch, 1920, 1080, 80, 24, 80, 24},
+		{"fill in a tall space", FitCover, 1920, 1080, 30, 60, 30, 60},
+		{"no room", FitCover, 1920, 1080, 0, 0, 1, 1},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			cw, ch := Layout(tt.fit, tt.srcW, tt.srcH, tt.cols, tt.rows)
+			if cw != tt.wantCols || ch != tt.wantRows {
+				t.Errorf("Layout = %d,%d; want %d,%d", cw, ch, tt.wantCols, tt.wantRows)
+			}
+		})
+	}
+}
+
+func TestPixelSizeAndSpare(t *testing.T) {
+	// A grid of 80x22 cells.
 	tests := []struct {
 		mode         Mode
 		wantW, wantH int
+		wantSpare    int
 	}{
-		{TrueColor, 80, 44},
-		{ANSI256, 80, 44},
-		{ASCII, 80, 22},
-		{ITerm2, 80 * cellPxW, 22 * cellPxH},
-		{Kitty, 80 * cellPxW, 22 * cellPxH},
+		{TrueColor, 80, 44, 0},
+		{ANSI256, 80, 44, 0},
+		{ASCII, 80, 22, 0},
+		{ITerm2, 80 * cellPxW, 22 * cellPxH, 1},
+		{Kitty, 80 * cellPxW, 22 * cellPxH, 0},
 	}
 	for _, tt := range tests {
 		r, err := New(tt.mode)
 		if err != nil {
 			t.Fatal(err)
 		}
-		w, h := r.FrameSize(1920, 1080, 80, 24)
-		if w != tt.wantW || h != tt.wantH {
-			t.Errorf("%s: FrameSize = %d,%d; want %d,%d", tt.mode, w, h, tt.wantW, tt.wantH)
+		if w, h := r.PixelSize(80, 22); w != tt.wantW || h != tt.wantH {
+			t.Errorf("%s: PixelSize = %d,%d; want %d,%d", tt.mode, w, h, tt.wantW, tt.wantH)
+		}
+		if got := r.Spare(); got != tt.wantSpare {
+			t.Errorf("%s: Spare = %d; want %d", tt.mode, got, tt.wantSpare)
+		}
+	}
+}
+
+func TestTextModesAreAllTextRenderers(t *testing.T) {
+	for _, m := range TextModes {
+		if m == ITerm2 || m == Kitty || m == Auto {
+			t.Errorf("%q is not a text mode", m)
+		}
+		if _, err := New(m); err != nil {
+			t.Errorf("New(%q): %v", m, err)
+		}
+	}
+}
+
+func TestRowBreak(t *testing.T) {
+	if got := string(rowBreak(nil, 1)); got != "\r\n" {
+		t.Errorf("rowBreak at the left edge = %q", got)
+	}
+	if got := string(rowBreak(nil, 12)); got != "\r\n\x1b[12G" {
+		t.Errorf("rowBreak in column 12 = %q", got)
+	}
+}
+
+func TestTextRowsReturnToTheColumnThePictureStartsIn(t *testing.T) {
+	// Two rows of one cell: the second row must start in column 7.
+	tests := []struct {
+		name string
+		got  string
+		want string
+	}{
+		{"truecolor", string(blocks{}.Append(nil, rgb(red, blue, red, blue), 1, 4, 7)),
+			"\x1b[38;2;255;0;0;48;2;0;0;255m▀\x1b[0m\r\n\x1b[7G\x1b[38;2;255;0;0;48;2;0;0;255m▀\x1b[0m"},
+		{"ascii", string(ascii{}.Append(nil, rgb([3]byte{255, 255, 255}, [3]byte{0, 0, 0}), 1, 2, 7)),
+			"@\r\n\x1b[7G "},
+	}
+	for _, tt := range tests {
+		if tt.got != tt.want {
+			t.Errorf("%s: got %q; want %q", tt.name, tt.got, tt.want)
 		}
 	}
 }

@@ -18,15 +18,14 @@ const (
 	none = ^uint32(0)
 )
 
-func (blocks) FrameSize(srcW, srcH, cols, rows int) (int, int) {
-	cw, ch := fitCells(srcW, srcH, cols, rows)
-	return cw, ch * 2
-}
+func (blocks) PixelSize(cw, ch int) (int, int) { return cw, ch * 2 }
 
-func (b blocks) Append(dst, rgb []byte, w, h int) []byte {
+func (blocks) Spare() int { return 0 }
+
+func (b blocks) Append(dst, rgb []byte, w, h, col int) []byte {
 	for y := 0; y+1 < h; y += 2 {
 		if y > 0 {
-			dst = append(dst, "\r\n"...)
+			dst = rowBreak(dst, col)
 		}
 		top := rgb[y*w*3 : (y+1)*w*3]
 		bot := rgb[(y+1)*w*3 : (y+2)*w*3]

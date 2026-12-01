@@ -80,15 +80,45 @@ func Resolve(ctx context.Context, ytdlp, input string, maxHeight int) (Result, e
 	if err != nil {
 		var ee *exec.ExitError
 		if errors.As(err, &ee) {
-			return Result{}, errors.New(explain(ee.Stderr))
+			version := ""
+			if looksOutdated(ee.Stderr) {
+				version = installedVersion(ctx, ytdlp)
+			}
+			return Result{}, errors.New(explain(ee.Stderr, version))
 		}
 		return Result{}, fmt.Errorf("yt-dlp: %w", err)
 	}
 	return parse(out)
 }
 
-// explain turns yt-dlp's stderr into one error message.
-func explain(stderr []byte) string {
+// staleSigns are what an old yt-dlp says when a site has changed under it.
+// "The page needs to be reloaded" is the one a build from August 2025 gave on
+// YouTube in December 2026.
+var staleSigns = []string{"page needs to be reloaded", "nsig extraction failed", "unable to extract"}
+
+func looksOutdated(stderr []byte) bool {
+	s := strings.ToLower(string(stderr))
+	for _, sign := range staleSigns {
+		if strings.Contains(s, sign) {
+			return true
+		}
+	}
+	return false
+}
+
+// installedVersion asks yt-dlp for its version, or returns "" if it will not
+// say.
+func installedVersion(ctx context.Context, ytdlp string) string {
+	out, err := exec.CommandContext(ctx, ytdlp, "--version").Output()
+	if err != nil {
+		return ""
+	}
+	return strings.TrimSpace(string(out))
+}
+
+// explain turns yt-dlp's stderr into one error message. version is yt-dlp's
+// own version when its output looks like that of an out-of-date copy.
+func explain(stderr []byte, version string) string {
 	var lines []string
 	for _, line := range strings.Split(string(stderr), "\n") {
 		if rest, ok := strings.CutPrefix(strings.TrimSpace(line), "ERROR:"); ok {
@@ -107,6 +137,14 @@ func explain(stderr []byte) string {
 			"(common on servers and VPNs). Give yt-dlp your browser's cookies by putting " +
 			"--cookies-from-browser <browser> in its config file: " +
 			"https://github.com/yt-dlp/yt-dlp/wiki/FAQ#how-do-i-pass-cookies-to-yt-dlp"
+	}
+	if looksOutdated(stderr) {
+		have := "this one"
+		if version != "" {
+			have = version
+		}
+		msg += " (this usually means yt-dlp is out of date; " + have + " is the one running. " +
+			"Update it with: brew upgrade yt-dlp, or pipx upgrade yt-dlp, or yt-dlp -U)"
 	}
 	return "yt-dlp: " + msg
 }
