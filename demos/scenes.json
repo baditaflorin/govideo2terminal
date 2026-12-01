@@ -1,0 +1,38 @@
+{
+  "demo": {
+    "about": "The first thing a new user runs: one command, a film, the status line.",
+    "cols": 100, "rows": 30,
+    "type": "govideo2terminal demo",
+    "cmd": ["govideo2terminal", "demo"],
+    "keys": [],
+    "end": 9,
+    "fps": 10, "max_gap": 0.8, "tail": 3
+  },
+  "controls": {
+    "about": "Keys pressed while a film plays: full screen, smaller, another fit, another mode.",
+    "cols": 100, "rows": 30,
+    "type": "govideo2terminal sintel-trailer",
+    "cmd": ["govideo2terminal", "sintel-trailer"],
+    "keys": [[2.5, "f"], [4.5, "f"], [6, "-"], [7.5, "-"], [9, "z"], [11, "z"], [13, "z"], [15, "m"], [17, "m"]],
+    "end": 20,
+    "fps": 8, "max_gap": 0.8, "tail": 2
+  },
+  "examples": {
+    "about": "The list of films that can be played by name.",
+    "cols": 100, "rows": 30,
+    "type": "govideo2terminal -examples",
+    "cmd": ["govideo2terminal", "-examples"],
+    "keys": [],
+    "end": 1,
+    "fps": 5, "max_gap": 0.8, "tail": 6
+  },
+  "youtube": {
+    "about": "A YouTube link, then the quality raised and lowered from the keyboard. Recorded on a home connection: YouTube refuses cloud servers.",
+    "cols": 100, "rows": 30,
+    "type": "govideo2terminal big-buck-bunny-youtube",
+    "cmd": ["govideo2terminal", "big-buck-bunny-youtube"],
+    "keys": [[14, "]"], [24, "["]],
+    "end": 32,
+    "fps": 8, "max_gap": 0.8, "tail": 2
+  }
+}
